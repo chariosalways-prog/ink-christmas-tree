@@ -1,0 +1,1411 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eeeadf">
+  <title>墨色圣诞 · 3D 水墨粒子树</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #242d27;
+      --subtle: #626456;
+      --seal: #9b3f31;
+      --rule: #49443735;
+      --serif: 'Songti SC', 'Noto Serif CJK SC', 'STSong', 'SimSun', 'PMingLiU', 'Yu Mincho', serif;
+      --side: clamp(18px, 5vw, 88px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      min-width: 280px;
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 50% 42%, #f8f4e9 0%, #eeeadf 58%, #e6dfd0 100%);
+      font-family: var(--serif);
+    }
+
+    .paper {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
+      min-height: max(480px, 100svh);
+      overflow: hidden;
+    }
+
+    .paper::after {
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      background-image: var(--paper-grain);
+      mix-blend-mode: multiply;
+      pointer-events: none;
+      content: '';
+    }
+
+    .masthead, .foot {
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-inline: var(--side);
+    }
+
+    .masthead { min-height: 68px; border-bottom: 1px solid var(--rule); }
+    .foot { min-height: 65px; border-top: 1px solid var(--rule); }
+
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+      font-size: clamp(20px, 2.3vw, 31px);
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: .09em;
+      white-space: nowrap;
+    }
+
+    .english {
+      margin: 0;
+      color: var(--subtle);
+      font: 500 11px/1.5 'Courier New', monospace;
+      letter-spacing: .25em;
+      text-transform: uppercase;
+    }
+
+    .scene { position: relative; z-index: 0; }
+    .seal {
+      display: grid;
+      width: 23px;
+      height: 24px;
+      place-content: center;
+      padding-left: 1px;
+      border: 1px solid #a14a39;
+      border-radius: 2px 4px 3px 4px;
+      color: var(--seal);
+      font: bold 14px/1 'KaiTi', 'Kaiti SC', var(--serif);
+      transform: rotate(-8deg);
+    }
+
+    .controls { display: flex; align-items: center; gap: 9px; }
+    .play-raccoon { padding-inline: 13px; white-space: nowrap; letter-spacing: .08em; }
+    button {
+      min-height: 42px;
+      border: 1px solid #54584a66;
+      color: var(--ink);
+      background: #f9f5e836;
+      cursor: pointer;
+      font: 600 13px var(--serif);
+      line-height: 1;
+      transition: background-color .2s ease, border-color .2s ease;
+    }
+
+    button:hover { background: #b5bcaa45; border-color: #4a5446; }
+    button:focus-visible { outline: 2px solid var(--seal); outline-offset: 4px; }
+    .replay { display: inline-flex; align-items: center; gap: 9px; padding: 0 15px; letter-spacing: .12em; }
+    .replay-icon { font: 18px/1 Georgia, serif; }
+    .motion { display: grid; width: 42px; place-items: center; }
+    .motion-icon { width: 9px; height: 10px; border-inline: 2px solid currentColor; }
+    [aria-pressed='true'] .motion-icon {
+      width: 0;
+      height: 0;
+      margin-left: 2px;
+      border: 5px solid transparent;
+      border-right: 0;
+      border-left: 8px solid currentColor;
+    }
+
+    .art {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: min(151vw, clamp(548px, 120svh, 1440px));
+      aspect-ratio: 1;
+      transform: translate(-50%, -47.5%);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .art.dragging { cursor: grabbing; }
+    .art:focus-visible { outline: 1px dashed var(--seal); outline-offset: -18px; }
+    .art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .interaction { margin: 0; color: var(--subtle); font-size: 12px; letter-spacing: .08em; }
+    .touch { display: none; }
+
+    @media (pointer: coarse) { .pointer { display: none; } .touch { display: inline; } }
+    @media (max-width: 540px) {
+      .masthead { min-height: 57px; }
+      .foot { flex-direction: column; justify-content: center; gap: 10px; min-height: 91px; }
+      .art {
+        width: min(153vw, 120svh);
+        transform: translate(-50%, -47.5%) scaleY(1.12);
+        transform-origin: 50% 47.5%;
+      }
+      .english { font-size: 9px; letter-spacing: .1em; }
+      .interaction { font-size: 11px; letter-spacing: .03em; }
+    }
+
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+</head>
+<body>
+  <div class="paper">
+    <header class="masthead">
+      <h1 id="title">墨色圣诞<span class="seal" aria-hidden="true">冬</span></h1>
+      <p class="english" lang="en">Christmas in Ink</p>
+    </header>
+
+    <main class="scene" aria-labelledby="title">
+      <div class="art" id="stage" role="group" tabindex="0" aria-label="立体水墨圣诞树和树下的小浣熊。方向键旋转，加减号缩放，回车键晕墨，Home 键复位。" aria-describedby="interaction">
+        <canvas id="ground" aria-hidden="true"></canvas>
+        <canvas id="ink" aria-hidden="true"></canvas>
+        <canvas id="raccoon-back" aria-hidden="true"></canvas>
+        <canvas id="art" role="img" aria-label="深浅墨点聚成立体杉树，枝间缀有朱砂红灯，树顶悬着金星。"></canvas>
+        <canvas id="fallback" aria-hidden="true" hidden></canvas>
+        <canvas id="raccoon-front" role="img" aria-label="一只由墨粒聚成的小浣熊带着黑眼罩和环纹尾巴，在树下跑跳。"></canvas>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="controls">
+        <button class="replay" id="replay" type="button"><span class="replay-icon" aria-hidden="true">↻</span>再落一笔</button>
+        <button class="motion" id="motion" type="button" aria-label="暂停动画" aria-pressed="false" title="暂停动画"><span class="motion-icon" aria-hidden="true"></span></button>
+        <button class="play-raccoon" id="play-raccoon" type="button">逗浣熊</button>
+      </div>
+      <p class="interaction" id="interaction"><span class="pointer">点击晕墨 · 拖动旋转 · 滚轮缩放</span><span class="touch">轻触晕墨 · 拖动旋转 · 双指缩放</span></p>
+    </footer>
+  </div>
+
+  <script>
+    'use strict';
+
+    const SIZE = 800;
+    const CENTER_X = 400;
+    const CENTER_Y = 380;
+    const FOCAL = 1530;
+    const TAU = 2 * Math.PI;
+    const STRIDE = 10;
+    const INK = [[29, 43, 34], [53, 71, 53], [84, 101, 75], [123, 133, 104], [155, 157, 118]];
+    const RED = [[148, 57, 38], [169, 67, 45], [141, 50, 38]];
+    const GOLD = [[173, 115, 39], [197, 146, 63], [222, 174, 82], [242, 202, 111]];
+    const stage = document.getElementById('stage');
+    const ground = document.getElementById('ground');
+    const ink = document.getElementById('ink').getContext('2d');
+    const canvas = document.getElementById('art');
+    const raccoonLayers = ['raccoon-back', 'raccoon-front'].map(id => document.getElementById(id).getContext('2d'));
+    const raccoonBounds = new Map();
+    const pauseButton = document.getElementById('motion');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const view = { yaw: -.37, pitch: .065, zoom: 1, idle: 0 };
+    const pointers = new Map();
+    const splashes = [];
+    let stamps;
+    let blooms;
+    let seed = 1225;
+    let paused = reducedMotion.matches;
+    let elapsed = paused ? 4 : 0;
+    let clock = 0;
+    let lastTime = 0;
+    let frame = 0;
+    let pixelScale = 1;
+    let model;
+    let renderer;
+    let raccoon;
+
+    function randomSource(value) {
+      return () => {
+        value = (value + 0x6D2B79F5) | 0;
+        let mixed = Math.imul(value ^ value >>> 15, value | 1);
+        mixed ^= mixed + Math.imul(mixed ^ mixed >>> 7, mixed | 61);
+        return ((mixed ^ mixed >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(value, max));
+    function smooth(value) {
+      const t = clamp(value);
+      return t * t * (3 - 2 * t);
+    }
+    const bell = random => random() + random() + random() + random() - 2;
+    const choose = (random, colors) => colors[Math.floor(random() * colors.length)];
+
+    function ellipse(context, x, y, rx, ry, angle = 0) {
+      context.beginPath();
+      context.ellipse(x, y, rx, ry, angle, 0, TAU);
+      context.fill();
+    }
+
+    function makePaper() {
+      const texture = document.createElement('canvas');
+      texture.width = texture.height = 300;
+      const context = texture.getContext('2d');
+      const random = randomSource(247);
+      const tile = context.createImageData(300, 300);
+      for (let index = 0; index < tile.data.length; index += 4) {
+        tile.data[index] = 54;
+        tile.data[index + 1] = 43;
+        tile.data[index + 2] = 28;
+        tile.data[index + 3] = random() ** 2 * 19;
+      }
+      context.putImageData(tile, 0, 0);
+      for (let index = 0; index < 600; index++) {
+        context.fillStyle = index % 2 ? '#66543b14' : '#a6905b18';
+        ellipse(context, random() * 300, random() * 300, .35 + random() * 2.3, .25, 1.1 + random());
+      }
+      document.documentElement.style.setProperty('--paper-grain', `url(${texture.toDataURL()})`);
+    }
+
+    function wash(context, x, y, rx, ry, color, alpha, angle = 0) {
+      context.save();
+      context.translate(x, y);
+      context.rotate(angle);
+      context.scale(rx, ry);
+      const gradient = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+      gradient.addColorStop(0, `rgba(${color},${alpha})`);
+      gradient.addColorStop(.52, `rgba(${color},${alpha * .42})`);
+      gradient.addColorStop(1, `rgba(${color},0)`);
+      context.fillStyle = gradient;
+      context.fillRect(-1, -1, 2, 2);
+      context.restore();
+    }
+
+    function paintGround() {
+      const context = ground.getContext('2d');
+      const random = randomSource(314);
+      context.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
+      context.clearRect(0, 0, SIZE, SIZE);
+      wash(context, 411, 598, 286, 91, '106,114,90', .094, -.04);
+      wash(context, 574, 488, 200, 99, '126,136,112', .10, -.15);
+      wash(context, 224, 474, 149, 100, '147,150,126', .09, -.19);
+
+      context.lineWidth = .72;
+      context.strokeStyle = '#97865a35';
+      context.beginPath();
+      context.arc(400, 364, 254, 0, TAU);
+      context.stroke();
+      context.strokeStyle = '#a68e5a3b';
+      context.beginPath();
+      context.arc(400, 364, 261, -1.49, -.46);
+      context.stroke();
+
+      for (let index = 0; index < 400; index++) {
+        context.fillStyle = '#777c5840';
+        ellipse(context, 405 + bell(random) * 234, 583 + bell(random) * 31, .23 + random() ** 3 * 1.15, .29);
+      }
+    }
+
+    function makeInkStamps() {
+      const random = randomSource(119);
+      const size = 144;
+      return Array.from({ length: 6 }, (_, variant) => {
+        const stamp = document.createElement('canvas');
+        stamp.width = stamp.height = size;
+        const context = stamp.getContext('2d');
+        const image = context.createImageData(size, size);
+        const phase = random() * TAU;
+        for (let row = 0; row < size; row++) {
+          for (let column = 0; column < size; column++) {
+            const x = 2 * column / size - 1;
+            const y = 2 * row / size - 1;
+            const angle = Math.atan2(y, x);
+            const grain = random();
+            const fringe = .69 + .09 * Math.cos(3 * angle + phase) + .058 * Math.sin(7 * angle - phase) + .045 * Math.sin(15 * angle + phase);
+            const distance = Math.hypot(x, y) / fringe;
+            const channel = Math.sin(x * 34 + y * 19 + phase + Math.sin(y * 24) * 1.1);
+            const body = Math.max(0, 1 - distance ** 2) ** 1.57 * (.65 + .26 * grain + channel * .11);
+            const rim = Math.exp(-((distance - .77) ** 2) / .009) * (.04 + .15 * grain ** 2);
+            const water = Math.max(0, 1 - distance / 1.14) ** 1.2 * .22;
+            const offset = (row * size + column) * 4;
+            image.data[offset] = 35 + variant * 4 + distance * 23;
+            image.data[offset + 1] = 48 + variant * 3 + distance * 22;
+            image.data[offset + 2] = 41 + variant * 3 + distance * 10;
+            image.data[offset + 3] = (body * .70 + rim + water) * 255;
+          }
+        }
+        context.putImageData(image, 0, 0);
+        return stamp;
+      });
+    }
+
+    function makeBlooms(value) {
+      const random = randomSource(value + 867);
+      return Array.from({ length: 22 }, (_, index) => {
+        const y = 186 - index * 17 + bell(random) * 21;
+        const angle = index * 2.39996 + bell(random) * .5;
+        const distance = (33 + (195 - y) * .52) * (.52 + random() * .45);
+        return {
+          x: Math.cos(angle) * distance, y, z: Math.sin(angle) * distance,
+          angle, period: 4.5 + random() * 3.5, phase: random(),
+          radius: (38 + (190 - y) * .13) * (.84 + random() * .32),
+          texture: index % stamps.length
+        };
+      });
+    }
+
+    function stampInk(texture, x, y, radius, ratio, angle, alpha) {
+      ink.globalAlpha = clamp(alpha);
+      ink.save();
+      ink.translate(x, y);
+      ink.rotate(angle);
+      ink.drawImage(stamps[texture], -radius, -radius * ratio, 2 * radius, 2 * radius * ratio);
+      ink.restore();
+    }
+
+    function projectInk(x, y, z, [sy, cy, sp, cp]) {
+      const depth = x * sy + z * cy;
+      const scale = view.zoom * FOCAL / (FOCAL - y * sp - depth * cp);
+      return [CENTER_X + (x * cy - z * sy) * scale, CENTER_Y - (y * cp - depth * sp) * scale, scale];
+    }
+
+    function paintInk(rotation) {
+      ink.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
+      ink.clearRect(0, 0, SIZE, SIZE);
+
+      for (const bloom of blooms) {
+        const age = (clock / bloom.period + bloom.phase) % 1;
+        const spread = smooth(age * 1.28);
+        const flow = Math.sin(bloom.angle + clock * .53) * 13;
+        const [x, y, scale] = projectInk(bloom.x + flow, bloom.y + 25 * spread, bloom.z - flow * .7, rotation);
+        const opacity = smooth(age * 7) * (1 - smooth((age - .28) / .72));
+        stampInk(bloom.texture, x + flow * spread, y, bloom.radius * (.23 + spread * .83) * scale, .73, bloom.angle + age * .43, opacity * .28);
+      }
+
+      for (let stream = 0; stream < 3; stream++) {
+        const pulse = (clock * .128 + stream / 3) % 1;
+        const envelope = Math.sin(pulse * Math.PI) ** 2;
+        for (let trail = 0; trail < 21; trail++) {
+          const tail = trail / 21;
+          const progress = pulse - tail * .23;
+          const y = -188 + progress * 390 + stream * 8;
+          const angle = progress * TAU * 1.26 + stream * 2.1;
+          const distance = 246 - progress * 151 + Math.sin(progress * 10) * 16;
+          const [x, py, scale] = projectInk(Math.cos(angle) * distance, y, Math.sin(angle) * distance, rotation);
+          const feather = 1 - tail;
+          stampInk((trail + stream) % stamps.length, x, py, (25 + 23 * tail) * scale, .45 + .35 * tail, angle, envelope * feather * .198);
+          if (trail % 2 === 0) {
+            ink.globalAlpha = envelope * feather * .43;
+            ink.fillStyle = '#58634f';
+            ellipse(ink, x + Math.sin(angle * 8) * 19, py + Math.cos(angle * 6) * 17, 1.1 + feather * .92, .77, angle);
+          }
+        }
+      }
+
+      for (const splash of splashes) {
+        const age = splash.still ? .36 : (clock - splash.time) / 2.45;
+        if (age >= 1) continue;
+        const spread = smooth(age * 1.45);
+        const fade = 1 - smooth((age - .17) / .83);
+        stampInk(splash.texture, splash.x, splash.y, 36 + spread * 112, .79, splash.angle, fade * .67);
+        for (let fleck = 0; fleck < 25; fleck++) {
+          const angle = fleck * 2.39996 + splash.angle;
+          const distance = (19 + spread * 151) * (.36 + ((fleck * 13) % 23) / 31);
+          const x = splash.x + Math.cos(angle) * distance;
+          const y = splash.y + Math.sin(angle) * distance * .8;
+          ink.globalAlpha = fade * (.14 + (fleck % 7) * .065);
+          ink.fillStyle = fleck % 9 === 0 ? '#9d4b34' : '#405447';
+          ellipse(ink, x, y, (1.2 + (fleck % 4) * .55) * (1 - age * .48), .65 + (fleck % 3) * .38, angle);
+        }
+      }
+      ink.globalAlpha = 1;
+    }
+
+    function growTree(value) {
+      const random = randomSource(value);
+      const points = [];
+      function add(x, y, z, radius, color, opacity, kind = 0) {
+        points.push(x, y, z, radius, color[0] / 255, color[1] / 255, color[2] / 255, opacity, random() * TAU, kind);
+      }
+
+      for (let index = 0; index < 3100; index++) {
+        const spread = index % 3 === 0 ? 54 : 181;
+        const x = bell(random) * spread;
+        const z = bell(random) * spread * .59;
+        add(x, -247 + bell(random) * 5.4, z, .35 + random() ** 4 * 4.1, [77, 86, 60], .035 + random() * .21, 6);
+      }
+      for (let index = 0; index < 85; index++) {
+        add(bell(random) * 128, -247 + bell(random) * 3.6, bell(random) * 73, 10 + random() * 24, [72, 85, 59], .085, 7);
+      }
+
+      for (let index = 0; index < 1800; index++) {
+        const y = 175 - 422 * random() ** .73;
+        const radius = 2.5 + (175 - y) * .024;
+        const angle = random() * TAU;
+        const x = Math.sin(y / 70) * 5 + Math.cos(angle) * radius * random() ** .35;
+        const z = Math.sin(angle) * radius * random() ** .27;
+        add(x, y, z, .63 + random() ** 2 * 2.0, [61, 56, 42], .12 + random() * .25, 4);
+      }
+
+      const tiers = [
+        [222, 9, 14, 4], [201, 23, 24, 5], [172, 41, 31, 5], [140, 62, 36, 6],
+        [106, 87, 40, 6], [69, 114, 47, 7], [30, 140, 50, 7],
+        [-8, 166, 53, 7], [-46, 191, 57, 8], [-85, 208, 62, 8], [-122, 228, 63, 8]
+      ];
+
+      for (let index = 0; index < 2250; index++) {
+        const y = 219 - random() * 383;
+        const angle = random() * TAU;
+        const spread = (8 + (219 - y) * .19) * random() ** .58;
+        const x = Math.sin(y / 70) * 5 + Math.cos(angle) * spread;
+        const z = Math.sin(angle) * spread;
+        add(x, y, z, .51 + random() ** 2.4 * 2.35, choose(random, INK), .10 + random() ** 2 * .26);
+      }
+
+      tiers.forEach(([height, extent, descent, count], tier) => {
+        const twist = tier * 1.13 + random() * .41;
+        for (let branch = 0; branch < count; branch++) {
+          const angle = twist + branch * TAU / count + bell(random) * .24;
+          const length = extent * (.8 + random() * .31);
+          const base = height + bell(random) * (5 + tier * 1.15);
+          const fall = descent * (.79 + random() * .52);
+          const lean = bell(random) * (4 + length * .11);
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          const trunk = Math.sin(base / 70) * 5;
+
+          function branchPoint(t, along, across, above) {
+            const forward = t * length + along;
+            const lateral = Math.sin(t * 2.9) * lean + across;
+            const droop = fall * Math.sin(t * 1.34) - 14 * t ** 4;
+            return [trunk + forward * cos - lateral * sin, base - droop + above, forward * sin + lateral * cos];
+          }
+
+          for (let grain = 0; grain < 245 + tier * 25; grain++) {
+            const t = random() ** .90;
+            const width = (6.8 + tier * 1.7) * (1 - t * .66);
+            const tuft = Math.sin(t * 35 + angle * 5) * width * .25;
+            const [x, y, z] = branchPoint(t, bell(random) * width * .7, bell(random) * width * 1.43, bell(random) * width * 1.20 + tuft);
+            const tone = Math.floor(random() * 3) + (random() < .78 - t * .30 ? 0 : 2);
+            const color = INK[tone];
+            add(x, y, z, .56 + random() ** 1.8 * 2.6 * (1 - t * .17), color, .20 + random() ** 1.09 * .59);
+          }
+
+          for (let cloud = 0; cloud < 23; cloud++) {
+            const t = random();
+            const [x, y, z] = branchPoint(t, bell(random) * 10, bell(random) * 12, bell(random) * 9);
+            add(x, y, z, (5 + random() * 16) * (1 - t * .48), choose(random, INK), .043 + random() * .105, 1);
+          }
+
+          if (tier >= 2 && (branch + tier) % 4 !== 0) {
+            const t = .55 + random() * .37;
+            const [x, y, z] = branchPoint(t, 5, bell(random) * 8, -4 - random() * 11);
+            const radius = (3.5 + random() * 2.8) * (.87 + tier * .024);
+            const color = (branch * 3 + tier) % 4 === 1 ? choose(random, GOLD.slice(0, 3)) : choose(random, RED);
+            add(x, y, z, radius * 2.8, color, .16, 1);
+            add(x, y, z, radius, color, .98, 2);
+            for (let fleck = 0; fleck < 9; fleck++) {
+              add(x + bell(random) * radius * 1.8, y + bell(random) * radius * 2.2, z + bell(random) * radius * 1.8, .27 + random() ** 2 * .62, color, .34);
+            }
+          }
+        }
+      });
+
+      for (let index = 0; index < 730; index++) {
+        const y = 231 - random() * 472;
+        const angle = random() * TAU;
+        const spread = (91 + (232 - y) * .48) * (.29 + random() * .88);
+        const color = index % 13 === 0 ? choose(random, GOLD) : choose(random, INK);
+        add(Math.cos(angle) * spread, y, Math.sin(angle) * spread, .48 + random() ** 2.3 * 2.12, color, .13 + random() * .46, 3);
+      }
+
+      const starY = 241;
+      const starR = 23;
+      const vertices = Array.from({ length: 10 }, (_, point) => {
+        const phase = point * Math.PI / 5;
+        const radius = point % 2 === 0 ? starR : starR * .40;
+        return [Math.sin(phase) * radius, Math.cos(phase) * radius];
+      });
+      add(0, starY, 0, 48, GOLD[2], .21, 1);
+      for (const cross of [.39, .39 + Math.PI / 2]) {
+        for (let index = 0; index < 935; index++) {
+          const point = Math.floor(random() * 10);
+          const [ax, ay] = vertices[point];
+          const [bx, by] = vertices[(point + 1) % 10];
+          const r = Math.sqrt(random());
+          const t = random();
+          const across = r * ((1 - t) * ax + t * bx);
+          const thickness = bell(random) * (1.3 + (1 - r) * 2.2);
+          const x = across * Math.cos(cross) - thickness * Math.sin(cross);
+          const z = across * Math.sin(cross) + thickness * Math.cos(cross);
+          add(x, starY + r * ((1 - t) * ay + t * by), z, .42 + random() * .78, choose(random, GOLD), .42 + random() * .47, 5);
+        }
+      }
+      for (let index = 0; index < 94; index++) {
+        add(bell(random) * 36, starY + bell(random) * 30, bell(random) * 36, .26 + random() * .93, choose(random, GOLD), .20 + random() * .34, 3);
+      }
+
+      const data = new Float32Array(points);
+      const count = data.length / STRIDE;
+      return {
+        data, count,
+        order: new Uint16Array(count),
+        buckets: new Uint8Array(count),
+        offsets: new Uint32Array(128)
+      };
+    }
+
+    function depthOrder(rotation) {
+      const { data, count, offsets, order, buckets } = model;
+      const [sy, cy, sp, cp] = rotation;
+      const xDepth = sy * cp;
+      const zDepth = cy * cp;
+      offsets.fill(0);
+      for (let index = 0, offset = 0; index < count; index++, offset += STRIDE) {
+        const depth = data[offset] * xDepth + data[offset + 1] * sp + data[offset + 2] * zDepth;
+        const bucket = clamp((depth * .21 + 64) | 0, 0, offsets.length - 1);
+        buckets[index] = bucket;
+        offsets[bucket]++;
+      }
+      let sum = 0;
+      for (let index = 0; index < offsets.length; index++) {
+        const count = offsets[index];
+        offsets[index] = sum;
+        sum += count;
+      }
+      for (let index = 0; index < count; index++) order[offsets[buckets[index]]++] = index;
+    }
+
+    const vertexShader = `
+      attribute vec3 a_position;
+      attribute float a_radius;
+      attribute vec4 a_ink;
+      attribute vec2 a_detail;
+      uniform vec4 u_rotation;
+      uniform vec4 u_view;
+      uniform float u_clock;
+      varying vec4 v_ink;
+      varying vec2 v_detail;
+
+      void main() {
+        vec3 p = a_position;
+        float phase = a_detail.x;
+        float kind = a_detail.y;
+        float time = u_view.w;
+        float drift = kind == 3.0 ? 24.0 : (kind == 1.0 ? 4.8 : (kind >= 6.0 ? 0.0 : 0.75));
+        float bloom = sin(u_clock * 1.34 + phase + p.y * 0.013);
+        p.x += sin(u_clock * 0.39 + phase) * drift;
+        p.y += cos(u_clock * 0.56 + phase * 1.9) * drift * 0.63;
+        p.z += sin(u_clock * 0.31 + phase * 1.5) * drift;
+
+        float settle = smoothstep(0.0, 1.0, (time - (p.y + 250.0) * 0.0016 - phase * 0.062) / 2.25);
+        float travel = kind == 3.0 ? 188.0 : (kind == 5.0 ? 30.0 : 123.0);
+        float swirl = kind >= 6.0 ? 0.0 : (1.0 - settle) * travel;
+        float current = phase - swirl * 0.024 + p.y * 0.006;
+        p.x += cos(current) * swirl;
+        p.z += sin(current) * swirl;
+        p.y += (sin(phase * 1.37) * 0.75 - 0.28) * swirl;
+
+        float yawDepth = p.x * u_rotation.x + p.z * u_rotation.y;
+        float x = p.x * u_rotation.y - p.z * u_rotation.x;
+        float y = p.y * u_rotation.w - yawDepth * u_rotation.z;
+        float z = p.y * u_rotation.z + yawDepth * u_rotation.w;
+        float perspective = u_view.x * ${FOCAL.toFixed(1)} / (${FOCAL.toFixed(1)} - z);
+        gl_Position = vec4((x * perspective + ${(CENTER_X - SIZE / 2).toFixed(1)}) / 400.0, (y * perspective + ${(SIZE / 2 - CENTER_Y).toFixed(1)}) / 400.0, 0.0, 1.0);
+        float pixelRatio = u_view.y * perspective;
+        float spread = kind == 1.0 ? 1.12 + 0.44 * bloom : 1.0;
+        gl_PointSize = clamp(a_radius * 2.64 * pixelRatio * spread, 1.0, u_view.z);
+        float distanceShade = clamp(0.77 + z * 0.00205, 0.30, 1.0);
+        vec3 pigment = mix(a_ink.rgb, vec3(0.59, 0.63, 0.51), (1.0 - distanceShade) * (kind == 0.0 || kind == 1.0 ? 0.40 : 0.14));
+        float presence = kind == 3.0 ? 0.72 : mix(0.23, 1.0, distanceShade);
+        float reveal = clamp(time * 3.7, 0.0, 1.0) * (0.29 + 0.71 * settle);
+        if (kind == 5.0) reveal *= smoothstep(0.88, 2.38, time);
+        v_ink = vec4(pigment, a_ink.a * presence * reveal);
+        v_detail = vec2(phase, kind);
+      }
+    `;
+
+    const fragmentShader = `
+      precision mediump float;
+      varying vec4 v_ink;
+      varying vec2 v_detail;
+
+      void main() {
+        vec2 q = gl_PointCoord * 2.0 - 1.0;
+        float kind = v_detail.y;
+        float phase = v_detail.x;
+        float angle = kind == 4.0 ? 1.57 + sin(phase) * 0.2 : (kind >= 6.0 ? 0.0 : phase);
+        vec2 brush = vec2(q.x * cos(angle) - q.y * sin(angle), q.x * sin(angle) + q.y * cos(angle));
+        float radius = length(brush * vec2(1.0, kind == 4.0 || kind == 6.0 ? 2.4 : 1.44));
+        float grain = fract(sin(dot(q + phase, vec2(23.641, 17.631))) * 765.251);
+        float outline = 0.81 + 0.09 * sin(brush.x * 12.0 + phase) + 0.07 * (grain - 0.5);
+        float shape = 1.0 - smoothstep(outline - 0.32, outline + 0.09, radius);
+        vec3 pigment = v_ink.rgb;
+        if (kind == 1.0 || kind == 7.0) {
+          float cloud = max(0.0, 1.0 - length(q * vec2(1.0, kind == 7.0 ? 2.4 : 1.0)));
+          shape = cloud * cloud * (0.86 + grain * 0.24);
+        } else if (kind == 2.0) {
+          shape = 1.0 - smoothstep(0.64, 0.85, length(q));
+          float highlight = 1.0 - smoothstep(0.03, 0.46, length(q - vec2(-0.25, -0.25)));
+          pigment = mix(pigment * (0.88 + 0.12 * grain), vec3(0.99, 0.82, 0.54), highlight * 0.79);
+        }
+        float alpha = v_ink.a * shape * (0.83 + 0.17 * grain);
+        gl_FragColor = vec4(pigment * alpha, alpha);
+      }
+    `;
+
+    function createWebGL() {
+      const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true });
+      if (!gl) return null;
+      const program = gl.createProgram();
+      for (const [kind, source] of [[gl.VERTEX_SHADER, vertexShader], [gl.FRAGMENT_SHADER, fragmentShader]]) {
+        const shader = gl.createShader(kind);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(program, shader);
+        gl.deleteShader(shader);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+
+      for (const [name, size, offset] of [['a_position', 3, 0], ['a_radius', 1, 3], ['a_ink', 4, 4], ['a_detail', 2, 8]]) {
+        const attribute = gl.getAttribLocation(program, name);
+        gl.enableVertexAttribArray(attribute);
+        gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, STRIDE * 4, offset * 4);
+      }
+
+      const rotationUniform = gl.getUniformLocation(program, 'u_rotation');
+      const viewUniform = gl.getUniformLocation(program, 'u_view');
+      const clockUniform = gl.getUniformLocation(program, 'u_clock');
+      const maxPoint = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.clearColor(0, 0, 0, 0);
+
+      return {
+        upload() {
+          gl.bufferData(gl.ARRAY_BUFFER, model.data, gl.STATIC_DRAW);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, model.order.byteLength, gl.DYNAMIC_DRAW);
+        },
+        draw(rotation) {
+          gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.uniform4fv(rotationUniform, rotation);
+          gl.uniform4f(viewUniform, view.zoom, pixelScale, maxPoint, elapsed);
+          gl.uniform1f(clockUniform, clock);
+          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, model.order);
+          gl.drawElements(gl.POINTS, model.count, gl.UNSIGNED_SHORT, 0);
+        }
+      };
+    }
+
+    function createCanvasRenderer() {
+      const fallback = document.getElementById('fallback');
+      const context = fallback.getContext('2d');
+      canvas.hidden = true;
+      fallback.hidden = false;
+      let paints;
+      return {
+        upload() {
+          const { data, count } = model;
+          paints = Array.from({ length: count }, (_, index) => {
+            const offset = index * STRIDE;
+            const rgb = [data[offset + 4], data[offset + 5], data[offset + 6]].map(channel => Math.round(channel * 255)).join(',');
+            return `rgb(${rgb})`;
+          });
+        },
+        draw([sy, cy, sp, cp]) {
+          const { data, order } = model;
+          context.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
+          context.clearRect(0, 0, SIZE, SIZE);
+          for (const index of order) {
+            const offset = index * STRIDE;
+            const phase = data[offset + 8];
+            const kind = data[offset + 9];
+            if (kind !== 2 && kind !== 3 && kind !== 5 && index % 3 !== 0) continue;
+            const drift = kind === 3 ? 24 : kind === 1 ? 4.8 : kind >= 6 ? 0 : .75;
+            const baseY = data[offset + 1];
+            const settle = smooth((elapsed - (baseY + 250) * .0016 - phase * .062) / 2.25);
+            const travel = kind === 3 ? 188 : kind === 5 ? 30 : 123;
+            const swirl = kind >= 6 ? 0 : (1 - settle) * travel;
+            const current = phase - swirl * .024 + baseY * .006;
+            const x = data[offset] + Math.sin(clock * .39 + phase) * drift + Math.cos(current) * swirl;
+            const y = baseY + Math.cos(clock * .56 + phase * 1.9) * drift * .63 + (Math.sin(phase * 1.37) * .75 - .28) * swirl;
+            const z = data[offset + 2] + Math.sin(clock * .31 + phase * 1.5) * drift + Math.sin(current) * swirl;
+            const yawDepth = x * sy + z * cy;
+            const depth = y * sp + yawDepth * cp;
+            const perspective = view.zoom * FOCAL / (FOCAL - depth);
+            const px = CENTER_X + (x * cy - z * sy) * perspective;
+            const py = CENTER_Y - (y * cp - yawDepth * sp) * perspective;
+            const spread = kind === 1 ? 1.12 + .44 * Math.sin(clock * 1.34 + phase + baseY * .013) : 1;
+            const radius = data[offset + 3] * perspective * spread;
+            const shade = clamp(.67 + depth * .00205, .22, 1);
+            const reveal = clamp(elapsed * 3.7) * (.29 + .71 * settle) * (kind === 5 ? smooth((elapsed - .88) / 1.5) : 1);
+            const alpha = data[offset + 7] * (.23 + shade * .77) * reveal;
+            context.globalAlpha = clamp(alpha * (kind === 1 || kind === 7 ? .4 : kind === 0 ? 1.45 : 1));
+            context.fillStyle = paints[index];
+            const flat = kind === 4 || kind >= 6;
+            ellipse(context, px, py, radius * (kind === 1 ? .82 : 1.06), radius * (flat ? .36 : kind === 0 ? .6 : .91), kind === 4 ? 1.55 : flat ? 0 : phase);
+            if (kind === 2) {
+              context.fillStyle = '#f3cc83';
+              context.globalAlpha *= .62;
+              ellipse(context, px - radius * .29, py - radius * .28, radius * .24, radius * .18);
+            }
+          }
+          context.globalAlpha = 1;
+        }
+      };
+    }
+
+    function render() {
+      const rotation = [Math.sin(view.yaw), Math.cos(view.yaw), Math.sin(view.pitch), Math.cos(view.pitch)];
+      paintInk(rotation);
+      paintRaccoonTrail(rotation);
+      depthOrder(rotation);
+      renderer.draw(rotation);
+      paintRaccoon(rotation);
+    }
+
+    function resize() {
+      const width = stage.getBoundingClientRect().width;
+      const density = renderer.fallback ? 1.25 : 1.65;
+      const pixels = Math.max(1, Math.round(width * Math.min(devicePixelRatio || 1, density)));
+      if (ground.width === pixels) return;
+      for (const surface of stage.querySelectorAll('canvas')) surface.width = surface.height = pixels;
+      pixelScale = pixels / SIZE;
+      paintGround();
+      render();
+    }
+
+    function animate(now) {
+      frame = 0;
+      const delta = lastTime ? Math.min((now - lastTime) / 1000, .10) : 0;
+      lastTime = now;
+      elapsed += delta;
+      clock += delta;
+      updateRaccoon(raccoon, delta);
+      view.idle = Math.max(0, view.idle - delta);
+      if (!pointers.size && view.idle === 0) view.yaw += delta * .21;
+      render();
+      if (!paused) frame = requestAnimationFrame(animate);
+    }
+
+    function setPaused(value) {
+      paused = value;
+      const label = paused ? '播放动画' : '暂停动画';
+      pauseButton.setAttribute('aria-pressed', String(paused));
+      pauseButton.setAttribute('aria-label', label);
+      pauseButton.title = label;
+      if (paused) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (!frame) {
+        for (const splash of splashes) {
+          if (!splash.still) continue;
+          splash.still = false;
+          splash.time = clock - .36 * 2.45;
+        }
+        lastTime = 0;
+        frame = requestAnimationFrame(animate);
+      }
+    }
+
+    function updateView() {
+      view.idle = 3;
+      if (paused) render();
+    }
+
+    function setZoom(value) {
+      view.zoom = clamp(value, .72, 1.48);
+    }
+
+    function pinchDistance() {
+      const [first, second] = pointers.values();
+      return Math.hypot(first.x - second.x, first.y - second.y);
+    }
+
+    stage.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || pointers.size >= 2) return;
+      for (const pointer of pointers.values()) pointer.moved = true;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, distance: 0, moved: pointers.size > 0 });
+      stage.setPointerCapture(event.pointerId);
+      stage.classList.add('dragging');
+      view.idle = 3;
+    });
+    stage.addEventListener('pointermove', event => {
+      const point = pointers.get(event.pointerId);
+      if (!point) return;
+      const oldDistance = pointers.size === 2 ? pinchDistance() : 0;
+      const dx = event.clientX - point.x;
+      const dy = event.clientY - point.y;
+      point.distance += Math.hypot(dx, dy);
+      if (point.distance > 7) point.moved = true;
+      point.x = event.clientX;
+      point.y = event.clientY;
+      if (oldDistance > 0) {
+        setZoom(view.zoom * pinchDistance() / oldDistance);
+      } else {
+        const rate = Math.PI / Math.max(stage.clientWidth * .51, 210);
+        view.yaw -= dx * rate;
+        view.pitch = clamp(view.pitch + dy * rate * .72, -.46, .68);
+      }
+      updateView();
+    });
+
+    function endPointer(event) {
+      const point = pointers.get(event.pointerId);
+      if (event.type === 'pointerup' && point && !point.moved) {
+        const rect = stage.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width * SIZE;
+        const y = (event.clientY - rect.top) / rect.height * SIZE;
+        addSplash(x, y);
+      }
+      pointers.delete(event.pointerId);
+      if (!pointers.size) stage.classList.remove('dragging');
+    }
+
+    function addSplash(x, y) {
+      const angle = ((x * .034 + y * .018) % 1) * TAU;
+      const texture = Math.floor((x + y) % stamps.length + stamps.length) % stamps.length;
+      if (splashes.length >= 6) splashes.shift();
+      splashes.push({ x, y, angle, texture, time: clock, still: paused });
+      if (paused) render();
+    }
+
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(event, endPointer);
+    stage.addEventListener('wheel', event => {
+      if (event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      setZoom(view.zoom * Math.exp(-clamp(event.deltaY, -120, 120) * .002));
+      updateView();
+    }, { passive: false });
+
+    function resetView() {
+      view.yaw = -.37;
+      view.pitch = .065;
+      view.zoom = 1;
+      view.idle = 0;
+    }
+
+    stage.addEventListener('keydown', event => {
+      switch (event.key) {
+        case 'ArrowLeft': view.yaw += .16; break;
+        case 'ArrowRight': view.yaw -= .16; break;
+        case 'ArrowUp': view.pitch = clamp(view.pitch - .09, -.46, .68); break;
+        case 'ArrowDown': view.pitch = clamp(view.pitch + .09, -.46, .68); break;
+        case '+':
+        case '=': setZoom(view.zoom * 1.1); break;
+        case '-': setZoom(view.zoom / 1.1); break;
+        case 'Home': resetView(); break;
+        case 'Enter': addSplash(CENTER_X, CENTER_Y); break;
+        default: return;
+      }
+      event.preventDefault();
+      updateView();
+    });
+
+    document.getElementById('replay').addEventListener('click', () => {
+      model = growTree(++seed);
+      blooms = makeBlooms(seed);
+      raccoon = raccoonPet(seed + 203);
+      elapsed = paused ? 4 : 0;
+      clock = 0;
+      splashes.length = 0;
+      resetView();
+      renderer.upload();
+      render();
+    });
+    document.getElementById('play-raccoon').addEventListener('click', () => {
+      startRaccoonAction(raccoon);
+      if (paused) {
+        updateRaccoon(raccoon, raccoon.action.length * .43);
+        render();
+      }
+    });
+    pauseButton.addEventListener('click', () => setPaused(!paused));
+    reducedMotion.addEventListener('change', event => {
+      if (event.matches) elapsed = Math.max(elapsed, 4);
+      setPaused(event.matches);
+      render();
+    });
+
+    function useFallback() {
+      renderer = createCanvasRenderer();
+      renderer.fallback = true;
+      renderer.upload();
+    }
+
+    const ACTIONS = [
+      { name: 'scamper', length: 3.05 }, { name: 'sniff', length: 3.3 },
+      { name: 'pounce', length: 2.52 }, { name: 'chase', length: 2.91 },
+      { name: 'groom', length: 3.85 }, { name: 'dash', length: 2.34 }
+    ];
+
+    function furStamp(bounds, shape, colors, value, direction) {
+      const [left, top, width, height] = bounds;
+      const surface = document.createElement('canvas');
+      const resolution = 2.8;
+      surface.width = Math.ceil(width * resolution);
+      surface.height = Math.ceil(height * resolution);
+      const context = surface.getContext('2d');
+      context.setTransform(resolution, 0, 0, resolution, -left * resolution, -top * resolution);
+      const outline = new Path2D(shape);
+      const random = randomSource(value);
+      const box = context.createLinearGradient(0, top, 0, top + height);
+      box.addColorStop(0, colors[0]);
+      box.addColorStop(.42, colors[1]);
+      box.addColorStop(1, colors[2]);
+      context.fillStyle = box;
+      context.fill(outline);
+
+      for (let index = 0; index < width * height * 1.3; index++) {
+        const x = left + random() * width;
+        const y = top + random() * height;
+        if (!context.isPointInPath(outline, (x - left) * resolution, (y - top) * resolution)) continue;
+        const curl = direction + Math.sin(x * .13 + y * .089) * .31 + bell(random) * .68;
+        const length = .8 + random() ** 2 * 4.9;
+        const lighter = random() < .51;
+        context.strokeStyle = lighter ? `rgba(242,226,201,${.09 + random() * .38})` : `rgba(36,31,30,${.12 + random() * .33})`;
+        context.lineWidth = .16 + random() * .54;
+        context.beginPath();
+        context.moveTo(x, y);
+        context.quadraticCurveTo(x + Math.cos(curl - .29) * length * .52, y + Math.sin(curl - .29) * length * .52,
+          x + Math.cos(curl) * length, y + Math.sin(curl) * length);
+        context.stroke();
+      }
+      return { surface, left, top, width, height, context, outline };
+    }
+
+    function particlePart(part, value, spacing) {
+      // Sample the painted fur for color and silhouette, then render the sample as dry pigment grains.
+      const { data } = part.context.getImageData(0, 0, part.surface.width, part.surface.height);
+      const random = randomSource(value);
+      const surface = document.createElement('canvas');
+      const padding = 7;
+      const resolution = 3;
+      const left = part.left - padding;
+      const top = part.top - padding;
+      const width = part.width + padding * 2;
+      const height = part.height + padding * 2;
+      surface.width = Math.ceil(width * resolution);
+      surface.height = Math.ceil(height * resolution);
+      const context = surface.getContext('2d');
+      context.setTransform(resolution, 0, 0, resolution, -left * resolution, -top * resolution);
+      const grains = [];
+      const motes = [];
+      const centerX = part.left + part.width * .5;
+      const centerY = part.top + part.height * .51;
+
+      function sample(x, y) {
+        const column = Math.floor((x - part.left) * 2.8);
+        const row = Math.floor((y - part.top) * 2.8);
+        if (column < 0 || row < 0 || column >= part.surface.width || row >= part.surface.height) return -1;
+        return (row * part.surface.width + column) * 4;
+      }
+
+      for (let row = part.top; row < part.top + part.height; row += spacing) {
+        for (let column = part.left; column < part.left + part.width; column += spacing) {
+          const x = column + (random() - .5) * spacing * 1.52;
+          const y = row + (random() - .5) * spacing * 1.52;
+          const offset = sample(x, y);
+          const coverage = offset >= 0 ? data[offset + 3] / 255 : 0;
+          if (coverage < .10 || random() > coverage * .82) continue;
+          const luminance = data[offset] * .24 + data[offset + 1] * .63 + data[offset + 2] * .13;
+          const shade = clamp(Math.round(29 + (luminance - 44) * 1.04 + bell(random) * 24), 22, 208);
+          const color = `${shade + 2},${shade - 1},${shade - 8}`;
+          const strength = (.38 + random() ** .65 * .49) * (.67 + .33 * coverage);
+          const radius = .37 + random() ** 1.78 * 1.07;
+          const angle = -.55 + bell(random) * 1.0;
+          grains.push({ x, y, radius, angle, color, strength });
+
+          const outward = Math.atan2(y - centerY, x - centerX);
+          const edge = sample(x + Math.cos(outward) * 3.9, y + Math.sin(outward) * 3.9);
+          const edgeCoverage = edge >= 0 ? data[edge + 3] / 255 : 0;
+          if (edgeCoverage < .51 && random() < .47) {
+            motes.push({ x, y, radius: radius * .79, angle: outward, color, strength, phase: random() * TAU, reach: 2.3 + random() ** 1.65 * 10.8 });
+          }
+        }
+      }
+
+      for (let index = 0; index < grains.length; index += 17) {
+        const grain = grains[index];
+        wash(context, grain.x, grain.y, 4.4 + random() * 3.2, 3 + random() * 2, grain.color, .095, grain.angle);
+      }
+      for (const grain of grains) {
+        context.fillStyle = `rgba(${grain.color},${grain.strength})`;
+        ellipse(context, grain.x, grain.y, grain.radius * 1.36, grain.radius * .75, grain.angle);
+      }
+      return { surface, left, top, width, height, motes, count: grains.length };
+    }
+
+    function furPart(context, part, time, air) {
+      context.drawImage(part.surface, part.left, part.top, part.width, part.height);
+      for (const mote of part.motes) {
+        const phase = mote.phase + time * (2.3 + air * .8);
+        const drift = (.20 + .80 * Math.sin(phase) ** 2) * mote.reach * (.58 + air * .42);
+        const x = mote.x + Math.cos(mote.angle) * drift + Math.sin(phase * 1.2) * 1.2;
+        const y = mote.y + Math.sin(mote.angle) * drift - Math.cos(phase) * 1.0;
+        const opacity = mote.strength * (.44 + .17 * Math.sin(phase + .9));
+        context.fillStyle = `rgba(${mote.color},${opacity})`;
+        ellipse(context, x, y, mote.radius * 1.31, mote.radius * .72, mote.angle);
+      }
+    }
+
+    function raccoonArtwork() {
+      const body = furStamp([-33, -25, 69, 55], 'M-29 2C-31-11-22-20-10-20C4-22 22-17 29-10C34-4 29 9 18 14C2 22-11 21-24 15C-29 12-31 7-29 2Z', ['#bbab95', '#8b7e70', '#4a443e'], 79, 2.72);
+      const ear = furStamp([-11, -13, 24, 26], 'M-8 8C-11 1-7-8-3-10C1-13 7-8 9-4C12 3 10 10 5 11Z', ['#d5c5ac', '#a79a88', '#615650'], 89, -1.43);
+      ear.context.fillStyle = '#6a594f';
+      ear.context.fill(new Path2D('M-5 7C-7 2-4-5-1-6C3-7 7-1 7 6C5 9-1 10-5 7Z'));
+      ear.context.fillStyle = '#8f7668';
+      ellipse(ear.context, 0, 1, 3.5, 5.5, -.22);
+
+      const tail = furStamp([-68, -36, 78, 53], 'M5-1C-8 8-24 9-40 7C-54 5-65-4-65-14C-65-23-58-28-52-26C-43-24-41-15-32-13C-18-10-13-15-3-13C5-12 8-7 5-1Z', ['#b5a395', '#908070', '#5b5046'], 187, 3.05);
+      const brush = tail.context;
+      brush.save();
+      brush.clip(tail.outline);
+      const random = randomSource(265);
+      brush.fillStyle = '#393432b9';
+      for (const stripe of [
+        'M-69-30Q-54-31-55-19Q-61-9-61 4L-70-6Z',
+        'M-48-28Q-43-27-41-19Q-51-9-49 9L-57 6Q-57-8-48-28Z',
+        'M-31-25Q-24-20-22-15Q-34-5-33 12L-43 11Q-40-7-31-25Z',
+        'M-13-21Q-5-19-5-13Q-14-7-13 10L-23 13Q-23-7-13-21Z'
+      ]) brush.fill(new Path2D(stripe));
+      for (let hair = 0; hair < 900; hair++) {
+        const x = -65 + random() * 71;
+        const y = -28 + random() * 37;
+        brush.strokeStyle = hair % 2 ? '#e4d9c155' : '#40393559';
+        brush.lineWidth = .32;
+        brush.beginPath();
+        brush.moveTo(x, y);
+        brush.lineTo(x - 1 - random() * 2.9, y - .6 + bell(random) * .96);
+        brush.stroke();
+      }
+      brush.restore();
+
+      const head = furStamp([-16, -28, 59, 57], 'M-13-7C-15-17-4-23 8-23C21-25 29-20 31-12C32-7 35-5 38-1C39 5 32 8 28 12C19 19 4 18-5 13C-11 9-16 2-13-7Z', ['#b4a795', '#978b7a', '#5c5146'], 323, 1.08);
+      const face = head.context;
+      const cheeks = face.createLinearGradient(0, -13, 4, 20);
+      cheeks.addColorStop(0, '#d6cbb6');
+      cheeks.addColorStop(.57, '#c5b8a2');
+      cheeks.addColorStop(1, '#a29580');
+      face.fillStyle = cheeks;
+      face.fill(new Path2D('M-11-4Q-9-14 0-17Q7-20 13-16L17-8Q22-14 29-12Q31-8 36-3Q40 1 35 7Q30 9 26 13Q18 19 7 16Q-8 13-11 4Z'));
+      face.fillStyle = '#342f2c';
+      face.fill(new Path2D('M-11-6Q-3-14 5-13Q12-11 15-7L21-5Q23 0 16 3Q11 4 7 6Q-2 8-7 4Z'));
+      face.fillStyle = '#47403a';
+      face.fill(new Path2D('M18-7Q22-15 28-13Q33-11 34-6Q32-2 28 0Q22 1 18-3Z'));
+      face.fillStyle = '#dbceb5';
+      face.fill(new Path2D('M15 4Q18-1 24-2Q31-5 36-3Q39 0 36 5Q31 9 25 10Q18 10 15 4Z'));
+      face.fillStyle = '#2d2723';
+      face.fill(new Path2D('M30-5Q35-7 39-4Q40-1 36 1Q33 1 30-1Z'));
+      face.fillStyle = '#bcaa936f';
+      ellipse(face, 35, -4.1, 2.05, .71, -.08);
+      face.strokeStyle = '#635045';
+      face.lineWidth = .63;
+      face.beginPath();
+      face.moveTo(35, .5);
+      face.quadraticCurveTo(34, 6.4, 26, 5.4);
+      face.stroke();
+      for (let hair = 0; hair < 560; hair++) {
+        const x = -10 + random() * 42;
+        const y = -17 + random() * 34;
+        if (!face.isPointInPath(head.outline, (x - head.left) * 2.8, (y - head.top) * 2.8)) continue;
+        if (x > 29 && y < 3) continue;
+        face.strokeStyle = hair % 3 ? '#e5d6bc4f' : '#4a413846';
+        face.lineWidth = .30;
+        face.beginPath();
+        face.moveTo(x, y);
+        face.quadraticCurveTo(x + .9, y + .9, x + 1 + random(), y + 1.4 + random() * 1.25);
+        face.stroke();
+      }
+      face.strokeStyle = '#584e4377';
+      face.lineWidth = .48;
+      for (let index = 0; index < 5; index++) {
+        face.beginPath();
+        face.moveTo(24 + index * .4, 4.4 + index * .64);
+        face.quadraticCurveTo(31 + index, 3.7 + index * 1.5, 37 + index * 1.7, 2 + index * 2.1);
+        face.stroke();
+      }
+      return {
+        body: particlePart(body, 270, .98), ear: particlePart(ear, 710, .86),
+        tail: particlePart(tail, 645, .93), head: particlePart(head, 512, .83)
+      };
+    }
+
+    function raccoonPet(value) {
+      const pet = { x: -144, z: 61, heading: -.06, time: 0, random: randomSource(value), bag: [], trail: [], nextPrint: 0 };
+      startRaccoonAction(pet, ACTIONS[0]);
+      return pet;
+    }
+
+    function nextRaccoonAction(pet) {
+      if (!pet.bag.length) {
+        pet.bag = [...ACTIONS];
+        for (let index = pet.bag.length - 1; index > 0; index--) {
+          const swap = Math.floor(pet.random() * (index + 1));
+          [pet.bag[index], pet.bag[swap]] = [pet.bag[swap], pet.bag[index]];
+        }
+        if (pet.bag.at(-1).name === pet.action.name) pet.bag.unshift(pet.bag.pop());
+      }
+      return pet.bag.pop();
+    }
+
+    function startRaccoonAction(pet, action = nextRaccoonAction(pet)) {
+      const random = pet.random;
+      const direction = Math.abs(pet.x) > 36 ? -Math.sign(pet.x) : (random() < .5 ? -1 : 1);
+      const distance = { scamper: 251, sniff: 51, pounce: 116, chase: 0, groom: 27, dash: 286 };
+      pet.action = {
+        name: action.name, length: action.length * (.91 + random() * .22), fromX: pet.x, fromZ: pet.z,
+        toX: clamp(pet.x + direction * distance[action.name] * (.82 + random() * .30), -154, 154),
+        toZ: 33 + random() * 43, direction, phase: random() * TAU
+      };
+      pet.actionTime = 0;
+    }
+
+    function raccoonPath(action, t) {
+      if (action.name === 'chase') {
+        const angle = t * TAU * 2 * action.direction;
+        const radius = 19 * Math.sin(Math.PI * t) ** .62;
+        return [action.fromX + Math.sin(angle) * radius, action.fromZ + (1 - Math.cos(angle)) * radius * .66];
+      }
+      const progress = action.name === 'groom' ? smooth(t * 3.5)
+        : action.name === 'dash' ? .45 * smooth(t * 2.6) + .55 * smooth((t - .38) * 1.62)
+        : action.name === 'pounce' ? .55 * smooth((t - .12) * 3.75) + .45 * smooth((t - .52) * 3.4)
+        : smooth(t);
+      const bend = action.name === 'scamper' || action.name === 'dash' ? Math.sin(t * TAU) * 13 : 0;
+      return [action.fromX + (action.toX - action.fromX) * progress,
+        action.fromZ + (action.toZ - action.fromZ) * progress + bend];
+    }
+
+    function updateRaccoon(pet, delta) {
+      pet.time += delta;
+      pet.actionTime += delta;
+      if (pet.actionTime >= pet.action.length) startRaccoonAction(pet);
+      const t = clamp(pet.actionTime / pet.action.length);
+      const [x, z] = raccoonPath(pet.action, t);
+      const dx = x - pet.x;
+      const dz = z - pet.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > .085) {
+        const turn = Math.atan2(dz, dx) - pet.heading;
+        pet.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-13 * delta));
+      }
+      pet.x = x;
+      pet.z = z;
+      pet.step = (pet.step || 0) + distance * .19;
+      if (distance > delta * 19 && pet.time > pet.nextPrint) {
+        const offset = Math.sin(pet.step) * 5.5;
+        pet.trail.push({ x: x - Math.sin(pet.heading) * offset, z: z + Math.cos(pet.heading) * offset,
+          born: pet.time, angle: pet.heading, strength: clamp(distance / (Math.max(delta, .001) * 65), .22, 1) });
+        if (pet.trail.length > 14) pet.trail.shift();
+        pet.nextPrint = pet.time + .095;
+      }
+    }
+
+    function paintRaccoonTrail(rotation) {
+      for (const mark of raccoon.trail) {
+        const age = raccoon.time - mark.born;
+        if (age > 1.13) continue;
+        const [x, y, scale] = projectInk(mark.x, -240, mark.z, rotation);
+        const fade = (1 - age / 1.13) * mark.strength;
+        const spread = Math.sqrt(age);
+        stampInk(Math.floor(mark.born * 19) % stamps.length, x, y - spread * 4, scale * (6 + spread * 15), .52, -.15, fade * .48);
+        for (let fleck = 0; fleck < 11; fleck++) {
+          const angle = fleck * 2.4 + mark.born * 4;
+          const radius = (2.5 + fleck * .72) * (1 + spread * 2.5) * scale;
+          ink.globalAlpha = fade * (.44 + fleck % 3 * .14);
+          ink.fillStyle = fleck % 4 === 0 ? '#816b51' : '#45453c';
+          ellipse(ink, x + Math.cos(angle) * radius, y + Math.sin(angle) * radius * .39 - spread * 9,
+            (.44 + (fleck % 3) * .34) * scale, .59 * scale, -mark.angle);
+        }
+      }
+      ink.globalAlpha = 1;
+    }
+
+    function raccoonPose(pet) {
+      const t = clamp(pet.actionTime / pet.action.length);
+      const time = pet.time;
+      const gait = pet.step || 0;
+      const room = Math.sin(t * Math.PI);
+      const swing = Math.sin(time * 4.7 + pet.action.phase);
+      const pose = { gait, stride: 7 * room, legs: 4.4 * room, lift: 0, head: swing * .047, tail: swing * .14, sit: 0, crouch: 0, lean: .03 * Math.cos(gait), bob: 0 };
+      switch (pet.action.name) {
+        case 'sniff':
+          pose.stride *= .44;
+          pose.legs *= .46;
+          pose.head += .52 * room + Math.sin(time * 12) * .059;
+          pose.crouch = room * 10.2;
+          break;
+        case 'pounce': {
+          const first = Math.sin(clamp((t - .16) / .24) * Math.PI);
+          const second = Math.sin(clamp((t - .55) / .23) * Math.PI);
+          const arc = Math.max(first, second);
+          pose.lift = arc * 32;
+          pose.lean = first * -.13 + second * .20;
+          pose.stride += arc * 11;
+          pose.legs += arc * 9;
+          pose.tail += arc * .34;
+          pose.crouch = Math.sin(clamp(t / .17) * Math.PI) * 10;
+          break;
+        }
+        case 'chase':
+          pose.stride *= .59;
+          pose.head += .21 * room;
+          pose.lift = Math.max(0, Math.sin(gait * 1.5)) * room * 6;
+          pose.tail += room * (.41 + swing * .23);
+          break;
+        case 'groom':
+          pose.sit = smooth((t - .24) * 5) * smooth((1 - t) * 6);
+          pose.head += pose.sit * (.06 + Math.sin(time * 9.3) * .15);
+          pose.tail *= .5;
+          pose.stride *= 1 - pose.sit;
+          pose.legs *= 1 - pose.sit;
+          break;
+        case 'dash':
+          pose.stride *= 1.78;
+          pose.legs *= 1.43;
+          pose.lift = Math.max(0, Math.cos(gait)) * room * 5.1;
+          pose.lean -= .055;
+          break;
+      }
+      pose.bob = Math.sin(gait * 2) * room * 2.8 + pose.crouch;
+      pose.blink = Math.max(0, 1 - Math.abs((time + .6) % 4.72 - 2.36) / .115);
+      return pose;
+    }
+
+    const legGrains = (() => {
+      const random = randomSource(440);
+      return Array.from({ length: 98 }, () => ({ t: random(), offset: bell(random), lift: bell(random), radius: .26 + random() ** 1.8 * .71 }));
+    })();
+
+    function raccoonLeg(context, x, y, pawX, pawY, far) {
+      const bendX = (x + pawX) * .5 - 5.3;
+      const bendY = (y + pawY) * .5 + 3.0;
+      const pigment = far ? ['#514a42a8', '#6a5d5098', '#82746786'] : ['#504a40c3', '#6f6253bc', '#a2957da9'];
+      wash(context, (x + pawX) * .5 - 2, (y + pawY) * .5, 5, Math.max(4.2, Math.abs(y - pawY) * .53), '79,73,62', far ? .08 : .13);
+      for (let index = 0; index < legGrains.length; index++) {
+        const { t, offset, lift, radius } = legGrains[index];
+        const u = 1 - t;
+        const width = (3.55 - t * 1.42) * (far ? .80 : 1);
+        const px = u * u * x + 2 * u * t * bendX + t * t * pawX + offset * width;
+        const py = u * u * y + 2 * u * t * bendY + t * t * pawY + lift * 1.5;
+        context.fillStyle = pigment[index % 3];
+        ellipse(context, px, py, radius, radius * 1.19, -.29);
+        if (index < 34) {
+          ellipse(context, pawX + 2.01 + offset * 4.45, pawY + lift * 2.2, radius * 1.38, radius, -.13);
+        }
+      }
+    }
+
+    function drawRaccoonHead(context, artwork, pose, time) {
+      const twitch = Math.sin(time * 2.7) * .074 + Math.sin(time * 13.1) * .02;
+      for (const [x, y, angle, size] of [[21, -20, .24, .84], [-3, -18, -.34, 1]]) {
+        context.save();
+        context.translate(x, y);
+        context.rotate(angle + twitch);
+        context.scale(size, size);
+        furPart(context, artwork.ear, time, .65);
+        context.restore();
+      }
+      furPart(context, artwork.head, time, .70 + pose.lift * .023);
+      for (const [x, y, radius] of [[26, -7.2, 2.75], [8, -6.0, 3.48]]) {
+        context.fillStyle = '#181715';
+        ellipse(context, x, y, radius, radius * Math.max(.15, 1 - pose.blink), .16);
+        if (pose.blink > .63) continue;
+        context.fillStyle = '#a78361';
+        ellipse(context, x + .65, y + .48, radius * .53, radius * .52);
+        context.fillStyle = '#1c1714';
+        ellipse(context, x + .92, y + .30, radius * .40, radius * .44);
+        context.fillStyle = '#f8eee0';
+        ellipse(context, x - .7, y - .95, radius * .22, radius * .20);
+      }
+    }
+
+    function paintRaccoonBody(context, artwork, pet, pose) {
+      const { gait, stride, legs, bob, sit } = pose;
+      const tuck = sit * 12;
+      const frontX = 17 - tuck * .30;
+      function leg(anchor, phase, far, front) {
+        const footX = anchor + Math.cos(gait + phase) * stride - (far ? 3 : 0) + (front ? tuck : -tuck * .39);
+        const footY = -(far ? 2.5 : 0) - Math.max(0, Math.sin(gait + phase)) * legs;
+        raccoonLeg(context, anchor, -22 + bob, footX, footY, far);
+      }
+
+      context.save();
+      context.translate(-23, -26 + bob - sit * 3);
+      context.rotate(pose.tail - sit * .31);
+      furPart(context, artwork.tail, pet.time, .9 + stride * .075);
+      context.restore();
+
+      leg(-16, Math.PI * .55, true, false);
+      leg(frontX, Math.PI * 1.4, true, true);
+      context.save();
+      context.translate(-sit * 5, -30 + bob - sit * 4);
+      context.rotate(pose.lean - sit * .54);
+      furPart(context, artwork.body, pet.time, .63 + stride * .052);
+      context.restore();
+      leg(-16, Math.PI * 1.55, false, false);
+      if (sit < .45) leg(frontX, Math.PI * .4, false, true);
+      context.save();
+      context.translate(14 - sit * 7, -43 + bob - sit * 9);
+      context.rotate(pose.head + pose.lean * .28);
+      drawRaccoonHead(context, artwork, pose, pet.time);
+      context.restore();
+      if (sit >= .45) {
+        const scrub = .5 + Math.sin(pet.time * 10) * .5;
+        raccoonLeg(context, 12, -31 + bob, 17 + scrub * 13, -27 - sit * 18 + scrub * 6, false);
+      }
+    }
+
+    function paintRaccoon(rotation) {
+      const pose = raccoonPose(raccoon);
+      const {x, z, heading} = raccoon;
+      const floor = -241;
+      const [px, py, scale] = projectInk(x, floor, z, rotation);
+      const [, liftedY] = projectInk(x, floor + pose.lift, z, rotation);
+      const rear = x * rotation[0] + z * rotation[1] < -14;
+      const context = raccoonLayers[rear ? 0 : 1];
+      for (const layer of raccoonLayers) {
+        layer.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
+        const area = raccoonBounds.get(layer);
+        if (area) layer.clearRect(...area);
+        raccoonBounds.delete(layer);
+      }
+      raccoonBounds.set(context, [px - 112 * scale, liftedY - 83 * scale, 224 * scale, py - liftedY + 107 * scale]);
+      const direction = Math.cos(heading + view.yaw);
+      const squash = .68 + .32 * Math.abs(direction);
+      const appearance = smooth(elapsed * 1.85);
+      const opacity = rear ? .76 : 1;
+      wash(context, px, py + 2, scale * (37 + pose.lift * .28), scale * 9.5, '49,44,36', (.29 - pose.lift * .0035) * appearance * opacity);
+      context.save();
+      context.globalAlpha = appearance * opacity;
+      context.translate(px, liftedY);
+      context.scale((direction < 0 ? -1 : 1) * scale * .85 * squash, scale * .85);
+      paintRaccoonBody(context, raccoonParts, raccoon, pose);
+      context.restore();
+    }
+
+    const raccoonParts = raccoonArtwork();
+    raccoon = raccoonPet(seed + 203);
+    stamps = makeInkStamps();
+    blooms = makeBlooms(seed);
+    model = growTree(seed);
+    try {
+      renderer = createWebGL();
+    } catch (error) {
+      console.warn('WebGL renderer unavailable.', error);
+    }
+    if (renderer) renderer.upload();
+    else useFallback();
+    canvas.addEventListener('webglcontextlost', event => {
+      event.preventDefault();
+      useFallback();
+      render();
+    });
+
+    makePaper();
+    resize();
+    new ResizeObserver(resize).observe(stage);
+    setPaused(paused);
+  </script>
+</body>
+</html>
